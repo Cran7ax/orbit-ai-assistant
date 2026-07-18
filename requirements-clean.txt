@@ -1,0 +1,93 @@
+# ================================
+# ORBIT AI ASSISTANT - DEPENDENCIES
+# ================================
+# Core dependencies for Orbit AI Assistant
+# Python 3.8+ required
+# Generated: 2025-01-04
+
+# ==============================
+# CORE & AI BACKEND
+# ==============================
+requests>=2.31.0
+python-dotenv>=1.0.0
+openai>=1.0.0
+ollama>=0.1.0
+
+# ==============================
+# SPEECH & VOICE
+# ==============================
+# Speech Recognition (Google API)
+SpeechRecognition>=3.10.0
+
+# Text-to-Speech
+pyttsx3>=2.90
+
+# Audio I/O
+PyAudio>=0.2.13
+
+# ==============================
+# SYSTEM CONTROL & AUTOMATION
+# ==============================
+# Process and system monitoring
+psutil>=5.9.0
+
+# Desktop notifications
+plyer>=2.1.0
+
+# Task scheduling
+APScheduler>=3.10.0
+
+# ==============================
+# COMMUNICATION & MESSAGING
+# ==============================
+# Email handling (async)
+aiosmtplib>=2.0.0
+
+# SMS via Twilio
+twilio>=8.0.0
+
+# Telegram bot integration
+python-telegram-bot>=20.0
+
+# ==============================
+# AI & LANGUAGE PROCESSING
+# ==============================
+# Translation services
+deep-translator>=1.11.0
+
+# ==============================
+# DOCUMENT PROCESSING
+# ==============================
+# PDF handling
+PyPDF2>=3.0.0
+
+# Excel file support
+openpyxl>=3.1.0
+
+# ==============================
+# WEB & API
+# ==============================
+# Google API client
+google-api-python-client>=2.108.0
+
+# Protobuf (required by google-api-python-client)
+protobuf>=3.19.6,<4.0.0
+
+# ==============================
+# MEDIA & ENTERTAINMENT
+# ==============================
+# YouTube Music API
+ytmusicapi>=1.3.0
+
+# ==============================
+# CONFIGURATION & DATA
+# ==============================
+# YAML parsing (for rules engine)
+PyYAML>=6.0
+
+# ==============================
+# IOT & SMART HOME (OPTIONAL)
+# ==============================
+# MQTT protocol for IoT devices
+# Uncomment if using IoT features
+# paho-mqtt>=1.6.0

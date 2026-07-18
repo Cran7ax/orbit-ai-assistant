@@ -1,0 +1,125 @@
+rules:
+  - name: "High Priority Boss Emails"
+    enabled: true
+    conditions:
+      from_contains:
+        - "boss@company.com"
+        - "ceo@company.com"
+        - "manager@company.com"
+      subject_keywords: []
+      body_keywords: []
+    actions:
+      mark_priority: true
+      desktop_notification: true
+      telegram_notification: true
+      sms_alert: false
+      auto_reply: false
+      forward_to: []
+
+  - name: "Urgent Keywords"
+    enabled: true
+    conditions:
+      from_contains: []
+      subject_keywords:
+        - "urgent"
+        - "asap"
+        - "critical"
+        - "emergency"
+        - "action required"
+      body_keywords: []
+    actions:
+      mark_priority: true
+      desktop_notification: true
+      telegram_notification: false
+      sms_alert: false
+      auto_reply: false
+      forward_to: []
+
+  - name: "Meeting Invites"
+    enabled: true
+    conditions:
+      from_contains: []
+      subject_keywords:
+        - "meeting"
+        - "invite"
+        - "calendar"
+        - "zoom"
+        - "teams"
+      body_keywords: []
+    actions:
+      mark_priority: false
+      desktop_notification: true
+      telegram_notification: false
+      sms_alert: false
+      auto_reply: false
+      forward_to: []
+
+  - name: "Important Clients"
+    enabled: true
+    conditions:
+      from_contains:
+        - "@important-client.com"
+        - "@vip-company.com"
+      subject_keywords: []
+      body_keywords: []
+    actions:
+      mark_priority: true
+      desktop_notification: true
+      telegram_notification: true
+      sms_alert: false
+      auto_reply: false
+      forward_to: []
+
+  - name: "Invoices and Payments"
+    enabled: true
+    conditions:
+      from_contains: []
+      subject_keywords:
+        - "invoice"
+        - "payment"
+        - "receipt"
+        - "billing"
+      body_keywords: []
+      has_attachments: true
+    actions:
+      mark_priority: true
+      desktop_notification: true
+      telegram_notification: false
+      sms_alert: false
+      auto_reply: false
+      forward_to: []
+
+  - name: "After Hours VIP"
+    enabled: false
+    conditions:
+      from_contains:
+        - "@vip.com"
+      subject_keywords: []
+      body_keywords: []
+    actions:
+      mark_priority: true
+      desktop_notification: true
+      telegram_notification: true
+      sms_alert: true
+      auto_reply: false
+      forward_to: []
+
+# Rule Configuration Guide:
+# 
+# name: Human-readable rule name
+# enabled: true/false - whether rule is active
+# 
+# conditions: (ALL must match for rule to trigger)
+#   from_contains: List of email addresses or domains to match
+#   subject_keywords: Keywords in subject line (case-insensitive)
+#   body_keywords: Keywords in email body (case-insensitive)
+#   subject_regex: Optional regex pattern for subject
+#   has_attachments: true/false - require attachments
+# 
+# actions: (actions to perform when rule matches)
+#   mark_priority: Mark email as high priority
+#   desktop_notification: Show desktop notification
+#   telegram_notification: Send Telegram message
+#   sms_alert: Send SMS alert (requires phone number in settings)
+#   auto_reply: Send automatic reply
+#   forward_to: List of email addresses to forward to

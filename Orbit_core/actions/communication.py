@@ -456,17 +456,21 @@ Best regards"""
                 
                 self.logger.info(f"Attached file: {path.name}")
             
-            # Send via SMTP
+            # Send via SMTP with proper Gmail STARTTLS sequence
             server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.email_address, self.email_password)
-            
-            recipients = [to]
-            if cc:
-                recipients.extend(cc)
-            
-            server.send_message(msg, from_addr=self.email_address, to_addrs=recipients)
-            server.quit()
+            try:
+                server.ehlo()  # First EHLO
+                server.starttls()  # Upgrade to TLS
+                server.ehlo()  # Second EHLO (required by Gmail)
+                server.login(self.email_address, self.email_password)
+                
+                recipients = [to]
+                if cc:
+                    recipients.extend(cc)
+                
+                server.send_message(msg, from_addr=self.email_address, to_addrs=recipients)
+            finally:
+                server.quit()
             
             self.stats['emails_sent'] += 1
             
@@ -1303,17 +1307,21 @@ Draft reply:"""
             
             msg.attach(MIMEText(body, 'plain'))
             
-            # Send via SMTP
+            # Send via SMTP with proper Gmail STARTTLS sequence
             server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.email_address, self.email_password)
-            
-            recipients = [to]
-            if cc:
-                recipients.extend(cc)
-            
-            server.send_message(msg, from_addr=self.email_address, to_addrs=recipients)
-            server.quit()
+            try:
+                server.ehlo()  # First EHLO
+                server.starttls()  # Upgrade to TLS
+                server.ehlo()  # Second EHLO (required by Gmail)
+                server.login(self.email_address, self.email_password)
+                
+                recipients = [to]
+                if cc:
+                    recipients.extend(cc)
+                
+                server.send_message(msg, from_addr=self.email_address, to_addrs=recipients)
+            finally:
+                server.quit()
             
             # Update stats and contact
             self.stats['emails_sent'] += 1

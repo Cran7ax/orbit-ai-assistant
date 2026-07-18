@@ -1,16 +1,21 @@
 """
 AI-Powered Productivity Features
 Phase 3: Task Prediction, Smart Reminders, Schedule Optimization
+Phase 5: Health & Lifestyle (LLM-Powered)
 """
 
 from typing import List, Dict, Optional, Any
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
+import time
+from Orbit_core.memory.personality_core import MemoryPersonalityCore
 
 class ProductivityAI:
-    def __init__(self, settings=None):
+    def __init__(self, settings=None, llm_client=None, memory_core: MemoryPersonalityCore = None):
         self.settings = settings
+        self.llm = llm_client
+        self.memory_core = memory_core
         
         # Configuration
         self.enable_task_prediction = getattr(settings, 'ENABLE_TASK_PREDICTION', True) if settings else True
@@ -32,6 +37,10 @@ class ProductivityAI:
         # Schedule file
         self.schedule_file = self.data_dir / "schedule.json"
         self.schedule = self._load_schedule()
+        
+        # Health tracking attributes
+        self.user_id = "default_user"  # Placeholder for multi-user support
+        self.today = datetime.now().strftime('%Y-%m-%d')
     
     def _load_task_history(self) -> List[Dict]:
         """Load task history from file"""
@@ -346,3 +355,118 @@ Examples:
   - predict next task
   - smart reminder finish report
   - optimize my schedule"""
+    
+    # =====================================
+    # HEALTH & LIFESTYLE MODULE (LLM-POWERED)
+    # =====================================
+    
+    def _get_today_key(self, data_type: str) -> str:
+        """Helper to create a consistent daily key for memory."""
+        return f"{data_type}_{self.today}"
+    
+    def log_water(self, amount_ml: int) -> str:
+        """Logs water intake. Uses memory to store cumulative daily total."""
+        if not self.memory_core:
+            return "Memory Core not initialized."
+        
+        key = self._get_today_key("water_intake")
+        
+        # Recall today's total
+        try:
+            # Recall returns a string like "water_intake_2025-11-04: 1000"
+            recall_str = self.memory_core.recall(self.user_id, "health", key)
+            if "I don't remember" in recall_str or "don't have" in recall_str:
+                current_total_ml = 0
+            else:
+                # Parse the value after the colon
+                current_total_ml = int(recall_str.split(': ')[1].strip())
+        except Exception as e:
+            print(f"[Health] Error recalling water intake: {e}")
+            current_total_ml = 0
+            
+        new_total_ml = current_total_ml + amount_ml
+        
+        # Remember the new total
+        self.memory_core.remember(self.user_id, "health", key, str(new_total_ml))
+        return f"Got it. You've logged {amount_ml}ml of water. Your total for today is now {new_total_ml}ml."
+    
+    def log_sleep(self, hours: float) -> str:
+        """Logs sleep duration for the previous night."""
+        if not self.memory_core:
+            return "Memory Core not initialized."
+        
+        # Log sleep for "last night"
+        yesterday = (datetime.now() - timedelta(days=1)).strftime('%Y-%m-%d')
+        key = f"sleep_{yesterday}"
+        self.memory_core.remember(self.user_id, "health", key, str(hours))
+        return f"Logged {hours} hours of sleep for last night. Great job prioritizing rest!"
+    
+    def log_exercise(self, exercise_type: str, duration_minutes: int) -> str:
+        """Logs an exercise session."""
+        if not self.memory_core:
+            return "Memory Core not initialized."
+        
+        key = f"exercise_{int(time.time())}"  # Unique key for each session
+        value = f"{exercise_type} for {duration_minutes} minutes"
+        self.memory_core.remember(self.user_id, "health_log", key, value)
+        return f"Logged: {value}. Keep up the great work!"
+    
+    def get_health_summary(self) -> str:
+        """Retrieves and summarizes today's health data from memory."""
+        if not self.memory_core:
+            return "Memory Core not initialized."
+
+        # 1. Get Water
+        water_key = self._get_today_key("water_intake")
+        try:
+            water_str = self.memory_core.recall(self.user_id, "health", water_key)
+            if "I don't remember" in water_str or "don't have" in water_str:
+                water_total = "0"
+            else:
+                water_total = water_str.split(': ')[1].strip()
+        except Exception as e:
+            print(f"[Health] Error getting water data: {e}")
+            water_total = "0"
+            
+        # 2. Get Sleep (from last night)
+        yesterday = (datetime.now() - timedelta(days=1)).strftime('%Y-%m-%d')
+        sleep_key = f"sleep_{yesterday}"
+        try:
+            sleep_str = self.memory_core.recall(self.user_id, "health", sleep_key)
+            if "I don't remember" in sleep_str or "don't have" in sleep_str:
+                sleep_total = "0"
+            else:
+                sleep_total = sleep_str.split(': ')[1].strip()
+        except Exception as e:
+            print(f"[Health] Error getting sleep data: {e}")
+            sleep_total = "0"
+
+        # 3. Get Exercise (all from today - using category-based recall)
+        exercise_logs = []
+        try:
+            # Get all health_log entries
+            all_logs = self.memory_core.recall(self.user_id, "health_log", None)
+            if "I don't remember" not in all_logs and "don't have" not in all_logs:
+                # Parse the exercise logs
+                for line in all_logs.split('\n'):
+                    if "exercise_" in line and ':' in line:
+                        # Extract the exercise description
+                        parts = line.split(':', 1)
+                        if len(parts) == 2:
+                            exercise_logs.append(parts[1].strip())
+        except Exception as e:
+            print(f"[Health] Error getting exercise data: {e}")
+
+        # Build summary
+        summary = "🏥 **Health Summary for Today:**\n\n"
+        summary += f"💧 **Water Intake:** {water_total} ml\n"
+        summary += f"😴 **Last Night's Sleep:** {sleep_total} hours\n"
+        
+        if exercise_logs:
+            summary += "🏃 **Exercise:**\n"
+            for ex in exercise_logs:
+                summary += f"   - {ex}\n"
+        else:
+            summary += "🏃 **Exercise:** No exercise logged yet today.\n"
+            
+        return summary

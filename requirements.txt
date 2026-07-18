@@ -48,6 +48,12 @@ openpyxl  # For Excel file support
 plyer
 twilio
 
+# == PHASE 2 COMMUNICATION UPGRADE ==
+# Asynchronous email and messaging
+aiosmtplib>=2.0.0         # Async SMTP for email sending
+python-telegram-bot>=20.0  # Telegram bot integration
+PyYAML>=6.0                # Rules engine configuration
+
 # Security (dlib/face-recognition removed for now)
 # opencv-python  # Already listed above
 

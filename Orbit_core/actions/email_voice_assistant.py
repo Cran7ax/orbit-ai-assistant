@@ -32,13 +32,17 @@ class EmailVoiceAssistant:
             'last_command_time': None
         }
         
-        # Keywords for intent detection
+        # Keywords for intent detection - IMPROVED to prevent overlap
+        # Added plural variations and common phrases
         self.check_keywords = ['check email', 'read email', 'new email', 'unread email', 
-                               'any email', 'get email', 'show email', 'how many email']
+                               'any email', 'get email', 'show email', 'how many email',
+                               'check my email', 'read my email', 'any new email',
+                               'check emails', 'read emails', 'any emails']
         
         self.reply_keywords = ['reply', 'respond', 'answer that', 'reply to', 'send reply']
         
-        self.compose_keywords = ['compose', 'send email to', 'email', 'write email', 'new email to']
+        # REMOVED single word 'email' to prevent false matches on "read my emails"
+        self.compose_keywords = ['compose', 'send email to', 'write email', 'new email to']
         
         self.confirmation_yes = ['yes', 'yeah', 'yep', 'sure', 'okay', 'ok', 'send it', 
                                  'confirm', 'go ahead', 'send']

@@ -11,9 +11,10 @@ from pathlib import Path
 import re
 
 class MemoryPersonalityCore:
-    def __init__(self, db_path: str, llm_client=None):
+    def __init__(self, db_path: str, llm_client=None, communication_service=None):
         self.db_path = db_path
         self.llm = llm_client
+        self.comm = communication_service  # For sending emergency alerts via SMS/Email
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
         self._init_database()
         
@@ -366,10 +367,12 @@ class MemoryPersonalityCore:
     
     def handle_profanity(self, text: str) -> Optional[str]:
         """Detect and respond to profanity calmly"""
-        profanity_words = ['fuck', 'shit', 'damn', 'hell', 'ass', 'bitch', 'bastard']
+        # More comprehensive list of profanity words
+        profanity_words = ['fuck', 'shit', 'damn', 'hell', 'ass', 'bitch', 'bastard', 'cunt', 'dick']
         
         text_lower = text.lower()
-        has_profanity = any(word in text_lower for word in profanity_words)
+        # Use word boundaries to avoid matching words like "assassin" or "class"
+        has_profanity = any(re.search(rf'\b{word}\b', text_lower) for word in profanity_words)
         
         if has_profanity:
             import random
@@ -411,7 +414,8 @@ class MemoryPersonalityCore:
         """Detect stress in user's message and respond appropriately"""
         stress_indicators = [
             'stressed', 'anxious', 'worried', 'overwhelmed', 'can\'t handle',
-            'too much', 'breaking down', 'exhausted', 'tired', 'panic'
+            'too much', 'breaking down', 'exhausted', 'tired', 'panic', 'scared',
+            'i feel awful', 'i feel terrible'
         ]
         
         text_lower = text.lower()
@@ -437,7 +441,7 @@ class MemoryPersonalityCore:
         danger_keywords = {
             'fire': ['fire', 'burning', 'smoke', 'flames'],
             'medical': ['hurt', 'injured', 'bleeding', 'chest pain', 'can\'t breathe', 'overdose', 'suicide'],
-            'security': ['intruder', 'break-in', 'burglar', 'someone in the house'],
+            'security': ['intruder', 'break-in', 'broke in', 'burglar', 'someone in the house'],
             'urgent': ['help', 'emergency', 'call 911', 'call ambulance', 'call police']
         }
         
@@ -463,41 +467,50 @@ class MemoryPersonalityCore:
         self._log_emergency(emergency_type, 'critical', details or '')
         
         responses = {
-            'fire': "🚨 FIRE ALERT! I'm notifying emergency services and your family. Please evacuate immediately if safe to do so!",
-            'medical': "🚨 MEDICAL EMERGENCY! Calling for help now. Stay calm, assistance is on the way.",
-            'security': "🚨 SECURITY ALERT! Locking doors and notifying authorities. Please stay safe!",
-            'urgent': "🚨 EMERGENCY! I'm getting help for you right now."
+            'fire': "🚨 FIRE ALERT! I am contacting emergency services and your emergency contacts now. Please evacuate if it is safe!",
+            'medical': "🚨 MEDICAL EMERGENCY! I am calling for help. Stay calm, assistance is on the way.",
+            'security': "🚨 SECURITY ALERT! Intrusion detected. I am notifying authorities and your contacts. Please find a safe place!",
+            'urgent': "🚨 EMERGENCY! I am getting help for you right now."
         }
         
         response = responses.get(emergency_type, "🚨 Emergency detected! Getting help now.")
         
         # Trigger emergency actions
-        self._trigger_emergency_actions(emergency_type)
+        self._trigger_emergency_actions(emergency_type, details)
         
         return response
     
-    def _trigger_emergency_actions(self, emergency_type: str):
+    def _trigger_emergency_actions(self, emergency_type: str, details: Optional[str] = None):
         """Trigger appropriate emergency actions"""
-        if emergency_type == 'fire':
-            # Call fire department
-            self._call_emergency_service('fire')
-            # Notify family
-            self._notify_emergency_contacts(f"Fire emergency detected at home")
-            # Unlock doors for emergency access
-            
-        elif emergency_type == 'medical':
-            # Call ambulance
-            self._call_emergency_service('ambulance')
-            # Notify emergency contacts
-            self._notify_emergency_contacts(f"Medical emergency - help needed")
-            
-        elif emergency_type == 'security':
-            # Call police
-            self._call_emergency_service('police')
-            # Lock all doors
-            # Activate security cameras
-            # Notify emergency contacts
-            self._notify_emergency_contacts(f"Security breach detected")
+        message = f"EMERGENCY: {emergency_type.upper()} detected. Details: {details or 'None'}"
+        
+        # 1. Notify emergency contacts via Email/SMS
+        if self.comm:  # Check if communication service was provided
+            for contact in self.emergency_contacts:
+                contact_phone = contact.get('phone')
+                contact_email = contact.get('email')  # Assuming you add email to contacts
+                contact_name = contact.get('name', 'Emergency Contact')
+                
+                if contact_phone:
+                    print(f"📱 Notifying {contact_name} via SMS...")
+                    try:
+                        self.comm.send_sms(to=contact_phone, message=message)
+                    except Exception as e:
+                        print(f"⚠️ Failed to send SMS to {contact_name}: {e}")
+                
+                if contact_email:
+                    print(f"📧 Notifying {contact_name} via Email...")
+                    try:
+                        self.comm.send_email(
+                            to=contact_email, 
+                            subject=f"🚨 ORBIT EMERGENCY: {emergency_type.upper()}", 
+                            body=message
+                        )
+                    except Exception as e:
+                        print(f"⚠️ Failed to send email to {contact_name}: {e}")
+        
+        # 2. Call emergency services (simulation)
+        self._call_emergency_service(emergency_type)
     
     def _call_emergency_service(self, service_type: str):
         """Call emergency services"""
@@ -529,15 +542,25 @@ class MemoryPersonalityCore:
             'timestamp': datetime.now().isoformat()
         })
     
-    def add_emergency_contact(self, name: str, phone: str, relationship: str = 'emergency contact') -> str:
+    def add_emergency_contact(self, name: str, phone: str = None, email: str = None, relationship: str = 'emergency contact') -> str:
         """Add emergency contact"""
+        if not phone and not email:
+            return "Error: Please provide at least a phone number or email address"
+        
         self.emergency_contacts.append({
             'name': name,
             'phone': phone,
+            'email': email,
             'relationship': relationship
         })
         
-        return f"Added {name} as emergency contact"
+        contact_methods = []
+        if phone:
+            contact_methods.append(f"phone: {phone}")
+        if email:
+            contact_methods.append(f"email: {email}")
+        
+        return f"Added {name} as emergency contact ({', '.join(contact_methods)})"
     
     def get_emergency_log(self, limit: int = 10) -> List[Dict]:
         """Get emergency event log"""

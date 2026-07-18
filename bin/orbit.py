@@ -147,23 +147,52 @@ class Orbit:
             pass  # Ignore errors in background listener
     
     def _speak_with_stop_detection(self, text: str):
-        """Speak text while monitoring for 'stop' command"""
+        """Speak text while monitoring for 'stop' command using background listener"""
         self.tts_stop_requested = False
         
-        # Start TTS in a thread
+        # Start TTS in a non-daemon thread
         tts_thread = threading.Thread(target=lambda: self.tts.speak(text))
         tts_thread.daemon = False
         tts_thread.start()
         
-        # Monitor for stop command while TTS is playing
+        # Background listener setup
+        stop_listener = None
+        if self.stt and self.stt.mic_available:
+            try:
+                import speech_recognition as sr
+                
+                def stop_callback(recognizer, audio):
+                    """Callback fired when speech is detected"""
+                    try:
+                        text_heard = recognizer.recognize_google(audio).lower()
+                        if "stop" in text_heard:
+                            print("\n🛑 Stop command detected!")
+                            self.tts_stop_requested = True
+                            if self.tts:
+                                self.tts.stop()
+                    except:
+                        pass  # Ignore recognition errors
+                
+                # Start background listening
+                stop_listener = self.stt.recognizer.listen_in_background(
+                    sr.Microphone(), 
+                    stop_callback,
+                    phrase_time_limit=2
+                )
+            except Exception as e:
+                print(f"   (Background listener unavailable: {e})")
+        
+        # Monitor TTS thread while listening for stop
         while tts_thread.is_alive():
-            if self.stt and self.stt.mic_available:
-                self._listen_for_stop_command()
             if self.tts_stop_requested:
                 break
             tts_thread.join(timeout=0.1)  # Check every 100ms
         
-        # Wait for TTS to fully stop
+        # Cleanup
+        if stop_listener:
+            stop_listener(wait_for_stop=False)  # Stop the background listener
+        
+        # Wait for TTS thread to fully complete
         tts_thread.join()
 
     def run_text_mode(self):
@@ -216,8 +245,11 @@ class Orbit:
                         # Automatically speak the response
                         if final_response_text.strip():
                             print("🔊 Speaking response...")
+                            print("💡 Say 'stop' to interrupt")
                             try:
-                                self.tts.speak(final_response_text)
+                                self._speak_with_stop_detection(final_response_text)
+                                if self.tts_stop_requested:
+                                    print("⏹️  Speech interrupted by user")
                             except Exception as tts_error:
                                 print(f"⚠️  TTS error: {tts_error}")
                         
@@ -299,35 +331,13 @@ class Orbit:
                 print("🔊 Speaking response...")
                 print(f"   Response length: {len(final_response_text)}")
                 print(f"   First 50 chars: '{final_response_text[:50]}{'...' if len(final_response_text) > 50 else ''}'")
+                print(" Say 'stop' to interrupt")
                 try:
-                    print("🔊 Calling TTS.speak()...")
-                    print("💡 Say 'stop' to interrupt")
-                    import threading
-                    tts_thread = threading.Thread(target=lambda: self.tts.speak(final_response_text))
-                    tts_thread.daemon = True
-                    tts_thread.start()
-                    interrupted = False
-                    while tts_thread.is_alive():
-                        import speech_recognition as sr
-                        try:
-                            with sr.Microphone() as source:
-                                audio = self.stt.recognizer.listen(source, timeout=0.5, phrase_time_limit=1)
-                                try:
-                                    interrupt_text = self.stt.recognizer.recognize_google(audio, language=self.stt.language)
-                                    if "stop" in interrupt_text.lower():
-                                        print("\n⏹️  Stop command detected - interrupting TTS")
-                                        self.tts.stop()
-                                        interrupted = True
-                                        break
-                                except:
-                                    pass
-                        except sr.WaitTimeoutError:
-                            pass
-                    tts_thread.join(timeout=1.0)
-                    if interrupted:
-                        print("✅ TTS interrupted - ready for next command")
+                    self._speak_with_stop_detection(final_response_text)
+                    if self.tts_stop_requested:
+                        print("⏹️  Speech interrupted by user - ready for next command")
                     else:
-                        print("✅ TTS call completed successfully")
+                        print("✅ Speech completed successfully")
                 except Exception as tts_error:
                     print(f"❌ TTS error: {tts_error}")
                     import traceback
@@ -434,17 +444,14 @@ class Orbit:
                         # Automatically speak ALL responses (both voice and text mode)
                         if final_response_text.strip():
                             print("🔊 Speaking response...")
+                            print("💡 Say 'stop' to interrupt")
                             try:
-                                if input_mode == "voice":
-                                    # Voice mode: use stop detection
-                                    self._speak_with_stop_detection(final_response_text)
-                                    if self.tts_stop_requested:
-                                        print("⏹️  Speech interrupted by user")
-                                    else:
-                                        print("✅ Speech completed")
+                                # Use stop detection in both voice and text modes
+                                self._speak_with_stop_detection(final_response_text)
+                                if self.tts_stop_requested:
+                                    print("⏹️  Speech interrupted by user")
                                 else:
-                                    # Text mode: simple speech
-                                    self.tts.speak(final_response_text)
+                                    print("✅ Speech completed")
                             except Exception as tts_error:
                                 print(f"⚠️  TTS error: {tts_error}")
                         

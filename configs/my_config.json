@@ -1,11 +1,14 @@
 {
-  "assistant_name": "Orbit",
-  "openai_model": "gpt-4o-mini",
-  "openai_base_url": "https://models.inference.ai.azure.com",
-  "EMAIL_ADDRESS": "craniax1143@gmail.com",
-  "EMAIL_PASSWORD": "cypqdypucelktuci",
+  "assistant_name": "MindLab",
+  "openai_model": "llama-3.3-70b-versatile",
+  "openai_base_url": "https://api.groq.com/openai/v1",
+  "openai_api_key": "YOUR_GROQ_API_KEY",
+
+  "EMAIL_ADDRESS": "your-email@example.com",
+  "EMAIL_PASSWORD": "YOUR_GMAIL_APP_PASSWORD",
+
   "IMAP_SERVER": "imap.gmail.com",
   "IMAP_PORT": 993,
   "SMTP_SERVER": "smtp.gmail.com",
   "SMTP_PORT": 587
-} 
+}

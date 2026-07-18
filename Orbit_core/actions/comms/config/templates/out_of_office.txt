@@ -1,0 +1,10 @@
+Thank you for your email.
+
+I am currently out of the office and will have limited access to email.
+
+I will respond to your message when I return on {return_date}.
+
+For urgent matters, please contact {backup_contact} at {backup_email}.
+
+Best regards,
+{sender_name}

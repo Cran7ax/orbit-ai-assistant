@@ -13,9 +13,11 @@ from Orbit_core.actions.screen_time_tracker import ScreenTimeTracker
 from Orbit_core.actions.youtube_music import YouTubeMusicService
 from Orbit_core.actions.communication import CommunicationService
 from Orbit_core.actions.email_voice_assistant import EmailVoiceAssistant
+from Orbit_core.memory.personality_core import MemoryPersonalityCore
 from typing import List, Dict, Generator
 from pathlib import Path
 import re
+import json
 from datetime import datetime
 import time
 
@@ -39,12 +41,22 @@ class SourceSelector:
         
         # Phase 3: AI & Productivity handlers
         self.translation = TranslationService(settings)
-        self.productivity_ai = ProductivityAI(settings)
+        self.productivity_ai = ProductivityAI(settings=settings, llm_client=llm_router, memory_core=None)  # Will set after memory_core init
         self.document_processor = DocumentProcessor(settings)
         self.screen_time_tracker = ScreenTimeTracker(settings)
         
         # Phase 4: YouTube Music handler
         self.youtube_music = YouTubeMusicService(settings)
+        
+        # Memory & Personality Core (Safety, emotion detection, long-term memory)
+        self.memory_core = MemoryPersonalityCore(
+            db_path=str(settings.DB_PATH),
+            llm_client=llm_router,
+            communication_service=self.communication
+        )
+        
+        # Update ProductivityAI with memory_core after initialization
+        self.productivity_ai.memory_core = self.memory_core
         
         # Fast response cache for common queries
         self.fast_responses = {
@@ -95,14 +107,67 @@ class SourceSelector:
         if any(keyword in query_lower for keyword in youtube_music_keywords):
             return 'youtube_music'
         
+        # PRIORITY 3: LLM-Powered Memory Core (NO HARDCODING!)
+        # The LLM will dynamically parse the user's intent into structured commands
+        memory_keywords = [
+            'remember', 'recall', 'what is my', 'what did i say', 'what do you know about',
+            'what is my name', 'my name is', 'my favorite',
+            'forget', 'delete my', 'clear my memory'
+        ]
+        if any(keyword in query_lower for keyword in memory_keywords):
+            return 'memory_core'
+        
+        # PRIORITY 3.4: Scheduling & Reminders (must be BEFORE health checks)
+        schedule_patterns = [
+            # Complete scheduling commands with time
+            'remind me to' in query_lower and (
+                ' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower or ' tomorrow' in query_lower or ' in ' in query_lower
+            ),
+            # Step 1: "remind me to" without time
+            query_lower.startswith('remind me to') and not (
+                ' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower or ' tomorrow' in query_lower or ' in ' in query_lower
+            ),
+            # Other explicit scheduling
+            ('schedule' in query_lower and (' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower)),
+            'set alarm' in query_lower,
+            ('set reminder' in query_lower and (' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower))
+        ]
+        if any(schedule_patterns):
+            return 'schedule'
+
+        # PRIORITY 3.5: Health & Lifestyle (LLM-Powered)
+        health_keywords = [
+            'log water', 'i drank', 'drank water', 'drink water',
+            'log my sleep', 'i slept for', 'slept', 'sleep',
+            'log exercise', 'i went for a run', 'i exercised', 'workout',
+            'health summary', 'how am i doing', 'my health',
+            'start meditation', 'meditation timer', 'check my stress',
+            'log', 'bottle of water', 'cup of water', 'glass of water',
+            'went for', 'went to gym', 'went running'
+        ]
+        if any(keyword in query_lower for keyword in health_keywords):
+            return 'health'
+        
         # PRIORITY 2.5: Phase 2 - Communication Features
         # Check Email Voice Assistant first (handles voice-controlled email workflow)
-        email_voice_keywords = [
-            'check email', 'read email', 'new email', 'unread email', 'any email',
-            'reply', 'reply to', 'send reply', 'answer email', 'respond to',
-            'compose email', 'send email to', 'write email', 'how many email'
+        # Use word boundary matching to catch variations like "email" vs "emails"
+        email_voice_patterns = [
+            r'\bcheck.{0,5}email',  # check email, check my email(s), check the email
+            r'\bread.{0,5}email',   # read email, read my emails, etc.
+            r'\bnew.{0,5}email',    # new email, new emails
+            r'\bunread.{0,5}email', # unread email, unread emails
+            r'\bany.{0,5}email',    # any email, any emails
+            r'\breply\b',           # reply (exact word)
+            r'\breply to\b',        # reply to
+            r'\bsend reply\b',      # send reply
+            r'\banswer.{0,5}email', # answer email
+            r'\brespond to\b',      # respond to
+            r'\bcompose.{0,5}email',# compose email
+            r'\bsend email\b',      # send email
+            r'\bwrite.{0,5}email',  # write email
+            r'\bhow many.{0,5}email',# how many emails
         ]
-        if any(keyword in query_lower for keyword in email_voice_keywords):
+        if any(re.search(pattern, query_lower) for pattern in email_voice_patterns):
             # Check if we're in an active email conversation
             if self.email_assistant.state['mode'] != 'idle' or self.email_assistant.state['pending_send']:
                 return 'email_voice'
@@ -208,20 +273,7 @@ class SourceSelector:
         # Let LLM handle most "what is" questions instead of Wikipedia
         # Wikipedia is now only for explicit biographical/informational queries
         
-        # Priority 3: Regular reminders
-        schedule_patterns = [
-            # Complete scheduling commands with time
-            'remind me to' in query_lower and (' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower or ' tomorrow' in query_lower or ' in ' in query_lower),
-            # Step 1: "remind me to" without time
-            query_lower.startswith('remind me to') and not (' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower or ' tomorrow' in query_lower or ' in ' in query_lower),
-            # Other explicit scheduling
-            'schedule' in query_lower and (' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower),
-            'set alarm' in query_lower,
-            'set reminder' in query_lower and (' at ' in query_lower or ' pm' in query_lower or ' am' in query_lower)
-        ]
-        
-        if any(schedule_patterns):
-            return 'schedule'
+        # (moved schedule detection above health)
         
         # Desktop - immediate actions without time
         desktop_indicators = ['open', 'launch', 'start', 'close']
@@ -240,7 +292,32 @@ class SourceSelector:
         """Process query and yield response chunks."""
         query_lower = query.lower().strip()
         
-        # Check for pending schedule task FIRST (highest priority)
+        # ==================== PERSONALITY & SAFETY PRE-FILTER ====================
+        # Phase 0: Safety and Emotion Detection Layer
+        # This layer intercepts dangerous situations and emotional states BEFORE intent classification
+        
+        # 1. Check for Danger (HIGHEST PRIORITY)
+        danger = self.memory_core.detect_danger(query_lower)
+        if danger:
+            yield self.memory_core.handle_emergency(danger['category'], query)
+            return  # Stop all other processing - this is critical
+        
+        # 2. Check for Profanity
+        profanity_response = self.memory_core.handle_profanity(query_lower)
+        if profanity_response:
+            yield profanity_response
+            return  # Stop further processing - respond calmly and don't execute the command
+        
+        # 3. Check for Stress/Emotional Distress
+        stress_response = self.memory_core.detect_stress(query_lower)
+        if stress_response:
+            yield stress_response
+            # Don't return here - allow the command to continue if they still asked for something
+            # e.g., "I'm so stressed, play some music" should still play music
+        
+        # ==================== END PERSONALITY & SAFETY PRE-FILTER ====================
+        
+        # Check for pending schedule task FIRST (highest priority after safety)
         if self.scheduler.pending_task:
             yield self._handle_schedule(query)
             return
@@ -280,6 +357,14 @@ class SourceSelector:
             elif intent == 'youtube_music':
                 yield self._handle_youtube_music(query)
             
+            elif intent == 'memory_core':
+                # Use 'yield from' because this handler will call the LLM
+                yield from self._handle_llm_memory(query)
+            
+            elif intent == 'health':
+                # Use 'yield from' because this handler will call the LLM
+                yield from self._handle_llm_health(query)
+            
             elif intent == 'advanced_desktop':
                 yield self._handle_advanced_desktop(query)
             
@@ -290,7 +375,12 @@ class SourceSelector:
                 yield self._handle_schedule(query)
             
             else:  # llm
-                yield from self.llm.generate(query, context)
+                # Smart fallback: Use memory core's fallback if LLM fails
+                try:
+                    yield from self.llm.generate(query, context)
+                except Exception as llm_error:
+                    print(f"⚠️ LLM Error: {llm_error}, using fallback response.")
+                    yield self.memory_core.get_fallback_response()
         
         except Exception as e:
             yield f"Error: {str(e)}"
@@ -621,3 +711,268 @@ class SourceSelector:
             return result
         except Exception as e:
             return f"\u274c YouTube Music error: {str(e)}"
+    
+    def _handle_llm_memory(self, query: str) -> Generator[str, None, None]:
+        """
+        Handles memory operations by using the LLM to parse the user's intent
+        into a structured JSON command. NO HARDCODING - fully dynamic!
+        
+        The LLM acts as our Natural Language Understanding (NLU) engine,
+        converting conversational requests into database operations.
+        """
+        user_id = "default_user"  # Placeholder for future multi-user support
+        print(f"\n[Memory Core] Processing query with LLM: '{query}'")
+
+        # This "meta-prompt" instructs the LLM to act as our NLU engine
+        system_prompt = f"""
+You are a memory controller. Your job is to analyze the user's request and convert it into a structured JSON command.
+You must not answer the user. You must only output a single, valid JSON object.
+
+The user's identity is: {user_id}
+The current category should be 'user_facts'.
+
+JSON Output Format:
+{{
+  "action": "store" | "retrieve" | "delete" | "summary" | "none",
+  "category": "user_facts" | "user_profile" | "user_notes" | null,
+  "key": "machine-readable-key" | null,
+  "value": "the-value-to-store" | null
+}}
+
+User Request Analysis:
+1.  **Intent ("action"):**
+    - "remember that...", "my name is..." -> "store"
+    - "what is my...", "what did I say..." -> "retrieve"
+    - "forget...", "delete my..." -> "delete"
+    - "what do you know about me", "recall all" -> "summary"
+    - If it's a general question (e.g., "who is albert einstein"), set action to "none".
+2.  **Key ("key"):**
+    - Convert the topic into a machine-readable key (e.g., "my car's color" -> "car_color").
+    - For simple notes ("remember this..."), key can be null.
+3.  **Value ("value"):**
+    - The specific piece of information to store. Null for "retrieve" or "delete".
+
+Examples:
+User: "remember that my car is blue"
+JSON: {{ "action": "store", "category": "user_facts", "key": "car_color", "value": "blue" }}
+
+User: "my name is Dev"
+JSON: {{ "action": "store", "category": "user_profile", "key": "name", "value": "Dev" }}
+
+User: "what is my car's color?"
+JSON: {{ "action": "retrieve", "category": "user_facts", "key": "car_color", "value": null }}
+
+User: "what do you remember about me"
+JSON: {{ "action": "summary", "category": null, "key": null, "value": null }}
+
+User: "forget my car's color"
+JSON: {{ "action": "delete", "category": "user_facts", "key": "car_color", "value": null }}
+
+User: "who is albert einstein"
+JSON: {{ "action": "none", "category": null, "key": null, "value": null }}
+"""
+        
+        # We call the LLM to get the JSON command
+        llm_response_json = ""
+        try:
+            # We don't stream this part, we need the full JSON object
+            full_response = ""
+            for chunk in self.llm.generate(prompt=query, context=[{"role": "system", "content": system_prompt}]):
+                full_response += chunk
+            
+            # Extract the JSON from the LLM's response
+            match = re.search(r'\{.*\}', full_response, re.DOTALL)
+            if not match:
+                print(f"[Memory Core] LLM did not return valid JSON: {full_response}")
+                # Fallback to general LLM
+                yield from self.llm.generate(query, context=[])
+                return
+
+            llm_response_json = match.group(0)
+            # Make JSON robust against Python-likes from mocks/LLM
+            llm_response_json = (
+                llm_response_json
+                .replace("None", "null")
+                .replace("True", "true")
+                .replace("False", "false")
+            )
+            command_data = json.loads(llm_response_json)
+            action = command_data.get("action")
+            category = command_data.get("category")
+            key = command_data.get("key")
+            value = command_data.get("value")
+
+            print(f"[Memory Core] LLM generated command: {command_data}")
+
+            # Now, execute the command parsed by the LLM
+            if action == "store":
+                if not key:  # If LLM didn't find a key, store as a general note
+                    key = f"note_{int(time.time())}"
+                    category = "user_notes"
+                response = self.memory_core.remember(user_id, category, key, value)
+                yield response
+            
+            elif action == "retrieve":
+                if not key:
+                    yield "What did you want to know?"
+                    return
+                response = self.memory_core.recall(user_id, category, key)
+                if "I don't remember" in response:
+                    # If not in DB, ask LLM for a general answer as a fallback
+                    yield from self.llm.generate(query, context=[])
+                else:
+                    yield response
+            
+            elif action == "delete":
+                if not key:
+                    yield "What did you want me to forget?"
+                    return
+                response = self.memory_core.forget(user_id, category, key)
+                yield response
+
+            elif action == "summary":
+                response = self.memory_core.get_user_summary(user_id)
+                yield response
+            
+            else:  # action == "none" or other
+                # The LLM decided it's not a memory command, so pass it to the general LLM
+                print("[Memory Core] LLM classified as 'none'. Passing to general chat.")
+                yield from self.llm.generate(query, context=[])
+
+        except json.JSONDecodeError:
+            print(f"[Memory Core] Error decoding LLM JSON: {llm_response_json}")
+            yield "I had a problem with my memory circuit. Please try again."
+        except Exception as e:
+            print(f"[Memory Core] Error in handle_llm_memory: {e}")
+            yield "I'm sorry, I ran into an error trying to process that."
+    
+    def _handle_llm_health(self, query: str) -> Generator[str, None, None]:
+        """
+        Handles health commands by using the LLM to parse the user's intent
+        into a structured JSON command. NO HARDCODING.
+        """
+        print(f"\n[Health Core] Processing query with LLM: '{query}'")
+
+        # This "meta-prompt" instructs the LLM to act as our NLU engine.
+        system_prompt = f"""
+You are a health data parser. Your job is to analyze the user's request and convert it into a structured JSON command.
+You must not answer the user. You must only output a single, valid JSON object.
+Today's date is: {datetime.now().strftime('%Y-%m-%d')}
+
+JSON Output Format:
+{{
+  "action": "log_water" | "log_sleep" | "log_exercise" | "get_summary" | "start_meditation" | "none",
+  "value_num": <number> | null,
+  "value_str": "string" | null
+}}
+
+User Request Analysis:
+1.  **Intent ("action"):**
+    - "I drank 500ml of water", "log 1 cup water" -> "log_water"
+    - "I slept for 8 hours", "log 7.5 hours sleep" -> "log_sleep"
+    - "I went for a 30 minute run", "log 45 min gym" -> "log_exercise"
+    - "what's my health summary", "how am i doing today" -> "get_summary"
+    - "start a 10 minute meditation" -> "start_meditation"
+2.  **Number ("value_num"):**
+    - For water, convert to ml (e.g., "1 cup" = 250, "1 liter" = 1000, "500ml" = 500).
+    - For sleep, convert to hours (e.g., "8 hours" = 8.0, "7.5 hours" = 7.5).
+    - For exercise/meditation, convert to minutes.
+3.  **String ("value_str"):**
+    - For exercise, the type (e.g., "running", "gym", "yoga").
+
+Examples:
+User: "I drank a 500ml bottle of water"
+JSON: {{ "action": "log_water", "value_num": 500, "value_str": null }}
+
+User: "I drank a cup of water"
+JSON: {{ "action": "log_water", "value_num": 250, "value_str": null }}
+
+User: "log that I slept for 7 and a half hours"
+JSON: {{ "action": "log_sleep", "value_num": 7.5, "value_str": null }}
+
+User: "I went for a 30 minute run"
+JSON: {{ "action": "log_exercise", "value_num": 30, "value_str": "running" }}
+
+User: "I worked out at the gym for 45 minutes"
+JSON: {{ "action": "log_exercise", "value_num": 45, "value_str": "gym" }}
+
+User: "start a 5 minute meditation"
+JSON: {{ "action": "start_meditation", "value_num": 5, "value_str": null }}
+
+User: "how's my health summary looking?"
+JSON: {{ "action": "get_summary", "value_num": null, "value_str": null }}
+
+User: "what's the weather?"
+JSON: {{ "action": "none", "value_num": null, "value_str": null }}
+"""
+        
+        # We call the LLM to get the JSON command
+        llm_response_json = ""
+        try:
+            full_response = ""
+            # We pass a clean system prompt context
+            llm_context = [{"role": "system", "content": system_prompt}]
+
+            for chunk in self.llm.generate(prompt=query, context=llm_context):
+                full_response += chunk
+            
+            match = re.search(r'\{.*\}', full_response, re.DOTALL)
+            if not match:
+                print(f"[Health Core] LLM did not return valid JSON: {full_response}")
+                yield from self.llm.generate(query, context=[])  # Fallback to general chat
+                return
+
+            llm_response_json = match.group(0)
+            # Make JSON robust against Python-likes from mocks/LLM
+            llm_response_json = (
+                llm_response_json
+                .replace("None", "null")
+                .replace("True", "true")
+                .replace("False", "false")
+            )
+            command_data = json.loads(llm_response_json)
+            action = command_data.get("action")
+            value_num = command_data.get("value_num")
+            value_str = command_data.get("value_str")
+
+            print(f"[Health Core] LLM generated command: {command_data}")
+
+            # Now, execute the command parsed by the LLM
+            if action == "log_water":
+                if value_num is None:
+                    yield "How much water did you drink? Please specify the amount."
+                    return
+                yield self.productivity_ai.log_water(amount_ml=int(value_num))
+            
+            elif action == "log_sleep":
+                if value_num is None:
+                    yield "How many hours did you sleep? Please specify the duration."
+                    return
+                yield self.productivity_ai.log_sleep(hours=float(value_num))
+
+            elif action == "log_exercise":
+                if value_num is None or value_str is None:
+                    yield "Please specify the type of exercise and duration."
+                    return
+                yield self.productivity_ai.log_exercise(exercise_type=str(value_str), duration_minutes=int(value_num))
+
+            elif action == "get_summary":
+                yield self.productivity_ai.get_health_summary()
+            
+            elif action == "start_meditation":
+                if value_num is None:
+                    value_num = 10  # Default to 10 minutes
+                yield f"🧘 Starting a {value_num} minute meditation session. Take a deep breath and relax...\n\n(In a real implementation, a timer would run here)\n\n✨ Your meditation session is complete. Well done!"
+            
+            else:  # action == "none"
+                print("[Health Core] LLM classified as 'none'. Passing to general chat.")
+                yield from self.llm.generate(query, context=[])
+
+        except json.JSONDecodeError:
+            print(f"[Health Core] Error decoding LLM JSON: {llm_response_json}")
+            yield "I had a problem parsing that health command. Please try again."
+        except Exception as e:
+            print(f"[Health Core] Error in _handle_llm_health: {e}")
+            import traceback
+            traceback.print_exc()
+            yield "I'm sorry, I ran into an error trying to process that."

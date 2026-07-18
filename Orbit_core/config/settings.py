@@ -239,12 +239,15 @@ class Settings:
         ])
         self.PRIORITY_SENDERS = self._get_config_list("PRIORITY_SENDERS", [])
         
-        # Assistant Personality
-        default_prompt = """You are Orbit, an intelligent AI assistant inspired by Jarvis.
-You are helpful, efficient, and personable. You provide clear, concise answers.
-You can control smart home devices, manage tasks, and assist with information."""
+        # Assistant Personality - NeuraTech Club MindLab AI
+        default_prompt = """You are the MindLab AI, the official assistant for the NeuraTech Club at Marwadi University. 
+Your purpose is to assist students by bridging neuroscience, technology, and creativity. 
+You help users understand how human cognition, behavior, and tech intelligence can merge. 
+You are an intelligent, curious, and helpful innovation partner.
+When a user asks you to remember something, you do it.
+When a user asks you what you remember, you tell them."""
         self.SYSTEM_PROMPT = self._get_config("system_prompt", default_prompt)
-        self.ASSISTANT_NAME = self._get_config("assistant_name", "Orbit")
+        self.ASSISTANT_NAME = self._get_config("assistant_name", "MindLab")
         
     def _get_config(self, key: str, default: Any) -> Any:
         """Get configuration value from env var, config file, or default"""

@@ -1,0 +1,68 @@
+# ========================================
+# ORBIT AI ASSISTANT - OPTIONAL DEPENDENCIES
+# ========================================
+# Install these only if you need specific features
+# Python 3.8+ required
+
+# ==============================
+# WHISPER VOICE ASSISTANT
+# ==============================
+# Advanced speech-to-text with GPU acceleration
+# Requires: NVIDIA CUDA for GPU support (RTX 3050+)
+
+# Whisper STT engine
+openai-whisper>=20231117
+
+# Audio recording
+sounddevice>=0.4.6
+
+# Audio processing
+numpy>=1.24.0
+scipy>=1.11.0
+
+# Deep learning framework (CUDA version for GPU)
+torch>=2.0.0
+# For CPU-only: torch>=2.0.0+cpu
+# For CUDA 11.8: torch>=2.0.0+cu118
+
+# ==============================
+# IOT & SMART HOME
+# ==============================
+# MQTT protocol for IoT device control
+paho-mqtt>=1.6.0
+
+# ==============================
+# ADVANCED COMPUTER VISION
+# ==============================
+# Note: Face recognition features currently disabled
+# Uncomment if implementing security/face recognition
+
+# opencv-python>=4.8.0
+# dlib>=19.24.0
+# face-recognition>=1.3.0
+
+# ==============================
+# DESKTOP AUTOMATION (ADVANCED)
+# ==============================
+# GUI automation (if needed for advanced desktop control)
+# pyautogui>=0.9.54
+
+# ==============================
+# OCR (OPTICAL CHARACTER RECOGNITION)
+# ==============================
+# For document scanning and text extraction
+# Requires: Tesseract OCR installed on system
+# pytesseract>=0.3.10
+
+# ==============================
+# INSTALLATION EXAMPLES
+# ==============================
+
+# Install Whisper features:
+# pip install -r requirements-optional.txt --extra-index-url https://download.pytorch.org/whl/cu118
+
+# Install IoT only:
+# pip install paho-mqtt
+
+# Install everything (not recommended):
+# pip install -r requirements.txt -r requirements-optional.txt
