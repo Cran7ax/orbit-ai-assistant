@@ -1,165 +1,78 @@
 <div align="center">
 
-# 🚀 Orbit AI Assistant
+# Orbit
 
-### Your Intelligent AI Desktop & Productivity Assistant
+A modular Python desktop assistant for voice commands, local LLMs, and everyday PC automation.
 
-*A production-ready, Jarvis-inspired AI assistant for desktop automation, voice interaction, productivity, and intelligent workflows.*
-
-![Python](https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge\&logo=python)
-![Status](https://img.shields.io/badge/Status-Production%20Ready-success?style=for-the-badge)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-black?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+`Python` · `Ollama` · `OpenAI` · `PyAutoGUI` · `SQLite` · `MIT`
 
 </div>
 
 ---
 
-# 📖 Overview
+Everyone tries building their own Jarvis at least once. Orbit is my take on it—a desktop assistant that runs local models through Ollama (or OpenAI-compatible APIs), responds to voice or text, and automates the repetitive stuff on your machine.
 
-Orbit is a modular AI assistant designed to automate everyday desktop tasks using natural language. It combines conversational AI, desktop automation, voice interaction, productivity tools, and smart device integration into a single extensible platform.
+It started as a quick TTS and command script and slowly grew into app automation, file organizing, YouTube Music playback, email/comms hooks, and a desktop app wrapper.
 
-Whether you want to launch applications, summarize documents, translate text, manage files, automate repetitive workflows, or control media playback, Orbit provides a unified AI-powered experience.
+### What it does
 
----
+- **AI & voice:** Talk or type with wake-word activation, local Ollama models or OpenAI APIs, persistent memory, Wikipedia lookups, translation, and weather checks.
+- **Desktop control:** Launch apps, manage windows, grab screenshots or screen recordings, run keyboard macros, and auto-sort downloads.
+- **Productivity & comms:** Reminders, document summaries, CSV analysis, screen-time/break nudges, and Gmail integration.
+- **Media:** Control YouTube Music playback, queues, playlists, and system volume without switching tabs.
 
-# ✨ Features
-
-## 🤖 AI Assistant
-
-* Conversational AI
-* Local LLM support (Ollama)
-* OpenAI-compatible models
-* Voice & text interaction
-* Wake-word activation
-* Wikipedia search
-* Weather information
-
----
-
-## 🖥 Desktop Automation
-
-* Launch & control applications
-* Window management
-* Screenshot capture
-* Screen recording
-* Keyboard macros
-* File management
-* Download organizer
-* Cross-platform automation
-
----
-
-## 📈 Productivity
-
-* Smart reminders
-* Task prediction
-* Schedule optimization
-* Document summarization
-* CSV analysis
-* Report generation
-* Screen time tracking
-* Break reminders
-
----
-
-## 🎵 Media Control
-
-* YouTube Music integration
-* Voice-controlled playback
-* Queue management
-* Playlist support
-* Recommendations
-* Volume control
-* Playback state
-
----
-
-# 🛠 Tech Stack
-
-| Category    | Technologies               |
-| ----------- | -------------------------- |
-| Language    | Python                     |
-| AI          | Ollama, OpenAI             |
-| Voice       | SpeechRecognition, pyttsx3 |
-| Automation  | PyAutoGUI                  |
-| Translation | deep-translator            |
-| Storage     | SQLite                     |
-| Music       | ytmusicapi                 |
-
----
-
-# 🚀 Installation
+### Run it locally
 
 ```bash
-git clone https://github.com/<username>/orbit.git
-cd orbit
+git clone [https://github.com/Cran7ax/orbit-ai-assistant.git](https://github.com/Cran7ax/orbit-ai-assistant.git)
+cd orbit-ai-assistant
 
 python -m venv venv
-
-# Windows
-venv\Scripts\activate
-
-# Linux / macOS
-source venv/bin/activate
+source venv/bin/activate      # Windows: venv\Scripts\activate
 
 pip install -r requirements.txt
+# optional extras: pip install -r requirements-optional.txt
 ```
 
-Run:
+Start in text mode or voice mode:
 
 ```bash
 python bin/orbit.py
-```
-
-Voice mode:
-
-```bash
 python bin/orbit.py --voice
 ```
 
----
+*(On Windows, you can also fire up the desktop wrapper with `launch-orbit-app.bat`. Full setup notes live in [`INSTALLATION.md`](./INSTALLATION.md) and [`VISUAL_GUIDE.md`](./VISUAL_GUIDE.md).)*
 
-# 📂 Project Structure
+<details>
+<summary><strong>Stack & project layout</strong></summary>
+
+- **Core:** Python, SQLite
+- **AI & Voice:** Ollama, OpenAI API, `SpeechRecognition`, `pyttsx3`
+- **Automation & Media:** `PyAutoGUI`, `ytmusicapi`, `deep-translator`
 
 ```text
-orbit/
-├── bin/
-├── Orbit_core/
-├── configs/
-├── docs/
-├── tests/
-├── data/
-├── requirements.txt
-└── README.md
+orbit-ai-assistant/
+├── bin/                   # CLI & voice entry point (orbit.py)
+├── Orbit_core/            # core assistant, memory, and personality modules
+├── orbit-desktop-app/     # desktop UI wrapper
+├── configs/               # assistant & model configuration
+├── docs/                  # extra documentation
+├── examples/              # usage examples
+├── tests/                 # test suite (+ root feature/Gmail checks)
+├── INSTALLATION.md        # detailed setup guide
+└── VISUAL_GUIDE.md        # visual walkthrough
 ```
 
----
+</details>
 
-# 🗺 Roadmap
+### Still on the list
 
-* ✅ Conversational AI
-* ✅ Desktop Automation
-* ✅ Voice Assistant
-* ✅ Productivity Suite
-* ✅ YouTube Music
-* ✅ Local LLM Support
-* ⏳ Plugin System
-* ⏳ Mobile Companion App
-* ⏳ Cloud Synchronization
-
----
-
-# 📜 License
-
-Licensed under the MIT License.
+- Clean plugin system for custom commands
+- Mobile companion app
+- Cloud sync across devices 👀
 
 ---
 
 <div align="center">
-
-### ⭐ If you like Orbit, consider giving it a star!
-
-Built with ❤️ to make desktop automation effortless.
-
+  <sub>MIT License · Built in Python, survived a whole repo refactor and still mostly listens to me 🥀</sub>
 </div>
